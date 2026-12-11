@@ -1,0 +1,15 @@
+cff-version: 1.2.0
+message: "If you use this material, please cite it as below."
+title: "backtest-pitfalls: how backtests lie, in runnable experiments"
+type: software
+authors:
+  - family-names: Park
+    given-names: Jungan
+repository-code: "https://github.com/japark22/backtest-pitfalls"
+license: MIT
+version: 0.1.0
+keywords:
+  - backtesting
+  - lookahead bias
+  - survivorship bias
+  - deflated Sharpe ratio
