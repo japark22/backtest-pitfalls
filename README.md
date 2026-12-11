@@ -26,6 +26,47 @@ Each experiment builds a market where the right answer is known in advance (usua
 
 Every number on this page is written by [`scripts/run_all.py`](scripts/run_all.py) from fixed random seeds, and CI fails if a rerun does not reproduce them.
 
+## Why this exists
+
+A backtest is usually the only evidence behind a trading idea, and the ways it can mislead are well known: lookahead, survivorship, data snooping. Knowing the names does not stop them. They hide in one missing `shift(1)`, in a scaler fitted before the data was split, in a universe file downloaded today, or in a timestamp without a time zone, and none of them raises an error. The backtest simply looks better than the strategy is.
+
+What is rarely shown is how much better. Here each mistake is measured on a market where the true answer is fixed in advance, so the size of the error is visible: a rule with no edge at all reports a Sharpe ratio of 5 when it trades on its own signal bar, and a 5% test finds a non-existent effect 62% of the time when its return windows overlap.
+
+The repository then turns that into something you can apply:
+
+- **On your own code.** `pitfalls.audit` runs checks on a backtest you bring: whether a signal changes when only future data changes, whether the best of your variants beats what luck would give, and what your t-statistic is once overlapping windows and shared dates are accounted for.
+- **With a coding agent.** [`skills/backtest-audit`](skills/backtest-audit/SKILL.md) is a review procedure an AI coding agent can follow: find where a backtest can lie, run the checks, and report each mistake as pass, fail or not checkable, with evidence and a fix. More and more backtests are written with such agents; this gives them a reviewer.
+- **For learning.** Each experiment is one short module with a docstring that states the mistake and the market, which makes the set a compact, runnable syllabus for quant interviews and research courses.
+
+## Check your own backtest
+
+```bash
+pip install "backtest-pitfalls[audit] @ git+https://github.com/japark22/backtest-pitfalls"
+```
+
+```python
+from pitfalls import audit
+
+# 1. Does my signal read the future? Rewrites everything after several cutoffs and
+#    checks that the signal up to each cutoff does not move.
+rep = audit.future_leak(lambda d: (d["close"] - d["close"].mean()) / d["close"].std(), prices)
+print(rep.message)        # "LEAK: the signal at or before a cutoff changed ..." (the full-sample
+                          # mean and std are computed with prices that come later)
+
+# 2. Is my best variant better than luck, given how many I tried?
+audit.deflated_sharpe(best_strategy_returns, sharpe_of_every_variant)["dsr"]   # below 0.95: not established
+
+# 3. t-statistics that survive overlapping windows and events that share a date
+audit.overlap_t(signal, forward_20d_returns, horizon=20)
+audit.ic_by_date(events, "signal", "ret", "date")
+```
+
+`future_leak` catches full-sample statistics, centred windows, backward fills and labels shifted the wrong way; it cannot see a leak that lives outside the function you pass it, such as a universe file built today.
+
+## Use it with a coding agent
+
+[`skills/backtest-audit/SKILL.md`](skills/backtest-audit/SKILL.md) follows the SKILL.md format that several AI coding agents read. Copy the `skills/backtest-audit` folder into your agent's skills directory, or paste the file into its instructions, then ask it to audit a backtest. It returns one row per mistake with a verdict, the evidence (file and line, or the output of a check) and the fix.
+
 ## Run it
 
 No install: [open the tour in Colab](https://colab.research.google.com/github/japark22/backtest-pitfalls/blob/main/examples/tour.ipynb).
@@ -156,9 +197,10 @@ Each pitfall is one module with a `run(n_trials, seed)` that returns a `Result` 
 ## Layout
 
 ```
-src/pitfalls/   one module per pitfall · common.py (markets, Sharpe, t-statistics, Result)
+src/pitfalls/   one module per pitfall · audit.py (checks for your own backtest) · common.py (markets, statistics)
+skills/         backtest-audit/SKILL.md: the review procedure for a coding agent
 scripts/        run_all.py: runs everything, writes results/, the figure and the tables above
-tests/          each mistake must show, each fix must land near the truth, rules must not see the future
+tests/          each mistake must show, each fix must land near the truth; the audit must flag leaks and pass clean code
 examples/       tour.ipynb (the Colab notebook)
 results/        summary.csv and the figure, both generated
 ```

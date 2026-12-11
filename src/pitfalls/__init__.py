@@ -1,10 +1,10 @@
 """How backtests lie: runnable experiments on synthetic markets where the answer is known."""
-from . import bounce, clustered, fullsample, lookahead, overlap, selection, survivorship, timezone
+from . import audit, bounce, clustered, fullsample, lookahead, overlap, selection, survivorship, timezone
 from .common import Result, sharpe
 
 PITFALLS = [lookahead, fullsample, survivorship, selection, overlap, clustered, bounce, timezone]
 
-__all__ = ["PITFALLS", "Result", "sharpe", "run_all"]
+__all__ = ["PITFALLS", "Result", "audit", "sharpe", "run_all"]
 __version__ = "0.1.0"
 
 
